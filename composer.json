@@ -21,7 +21,7 @@
         }
     },
     "require": {
-        "php": ">=8.5.0",
+        "php": ">=8.6.0",
         "mako/framework": "^13.0.0@dev",
         "ext-fileinfo": "*",
         "jcupitt/vips": "^2.6"
