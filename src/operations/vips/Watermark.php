@@ -28,16 +28,20 @@ class Watermark extends WatermarkOperation
 	#[Override]
 	public function apply(object &$imageResource): void
 	{
+		$image = $this->image;
+
 		if ($this->opacity < 100) {
-			$this->image->apply(new Opacity($this->opacity));
+			$image = clone $image;
+
+			$image->apply(new Opacity($this->opacity));
 		}
 
 		$point = $this->position->resolvePosition(
 			new Dimensions($imageResource->width, $imageResource->height),
-			$this->image->getDimensions(),
+			$image->getDimensions(),
 			$this->margin
 		);
 
-		new Composite($this->image, $point)->apply($imageResource);
+		new Composite($image, $point)->apply($imageResource);
 	}
 }
