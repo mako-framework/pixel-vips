@@ -42,6 +42,9 @@ class Resize extends ResizeOperation
 		$hScale = $newWidth / $oldWidth;
 		$vScale = $newHeight / $oldHeight;
 
+		// Use nearest-neighbour interpolation to approximate
+		// the behaviour of the GD and ImageMagick backends
+
 		$imageResource = $imageResource->resize(
 			$hScale,
 			['vscale' => $vScale, 'kernel' => Kernel::NEAREST]

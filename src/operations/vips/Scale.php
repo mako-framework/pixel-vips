@@ -29,6 +29,9 @@ class Scale extends ScaleOperation
 			return;
 		}
 
+		// Use nearest-neighbour interpolation to approximate
+		// the behaviour of the GD and ImageMagick backends
+
 		$imageResource = $imageResource->resize(
 			$this->percent / 100,
 			['kernel' => Kernel::NEAREST]
