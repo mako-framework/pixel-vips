@@ -22,9 +22,8 @@ trait SvgTrait
 	 *
 	 * The SVG is built from the provided sprintf template and parameters,
 	 * sized to match the image dimensions. An alpha channel is added to the
-	 * image if missing, and the resulting alpha is flattened to binary
-	 * (fully opaque or fully transparent) to avoid artifacts in formats
-	 * with 1-bit alpha such as GIF.
+	 * image if missing, and partial transparency is preserved during
+	 * compositing.
 	 */
 	protected function compositeSvg(Image &$imageResource, string $template, mixed ...$params): void
 	{
@@ -45,14 +44,5 @@ trait SvgTrait
 		}
 
 		$imageResource = $imageResource->composite2($overlay, BlendMode::OVER);
-
-		// GIF only supports 1-bit alpha, so partially transparent (anti-aliased)
-		// stroke pixels would be quantized away. Make alpha binary instead.
-
-		$alpha = $imageResource->extract_band($imageResource->bands - 1);
-
-		$imageResource = $imageResource
-		->extract_band(0, ['n' => $imageResource->bands - 1])
-		->bandjoin($alpha->more(0)->ifthenelse(255, 0));
 	}
 }

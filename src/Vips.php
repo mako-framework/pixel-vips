@@ -240,6 +240,27 @@ class Vips extends Image
 	}
 
 	/**
+	 * Converts partial transparency to binary transparency
+	 * while preserving all pixels with non-zero alpha.
+	 */
+	protected function getGifCompatibleImageResource(VipsImage $image): VipsImage
+	{
+		if (!$image->hasAlpha()) {
+			return $image;
+		}
+
+		$image = $image
+		->colourspace(Interpretation::SRGB)
+		->cast(BandFormat::UCHAR);
+
+		$alpha = $image->extract_band($image->bands - 1);
+
+		return $image
+		->extract_band(0, ['n' => $image->bands - 1])
+		->bandjoin($alpha->more(0)->ifthenelse(255, 0));
+	}
+
+	/**
 	 * Returns the first frame of the image.
 	 */
 	protected function getFirstFrame(): VipsImage
@@ -260,6 +281,10 @@ class Vips extends Image
 	 */
 	protected function getSaveableImageResource(string $suffix): VipsImage
 	{
+		if ($suffix === '.gif') {
+			return $this->getGifCompatibleImageResource($this->imageResource);
+		}
+
 		if ($this->isAnimated && !$this->suffixSupportsAnimation($suffix)) {
 			return $this->getFirstFrame();
 		}
