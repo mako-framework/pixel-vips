@@ -44,9 +44,9 @@ class Vips extends Image
 	protected static AccessMode $access = AccessMode::Random;
 
 	/**
-	 * Is the image animated?
+	 * Is the image multipage?
 	 */
-	protected bool $isAnimated = false;
+	protected bool $isMultipage = false;
 
 	/**
 	 * {@inheritDoc}
@@ -135,15 +135,15 @@ class Vips extends Image
 	}
 
 	/**
-	 * Detects whether the image is animated.
+	 * Detects whether the image is multipage.
 	 */
-	protected function detectAnimation(VipsImage $imageResource): void
+	protected function detectMultipage(VipsImage $imageResource): void
 	{
-		$this->isAnimated = $imageResource->getType('page-height') !== 0
+		$this->isMultipage = $imageResource->getType('page-height') !== 0
 			&& $imageResource->get('page-height') < $imageResource->height;
 
-		if ($this->isAnimated && static::$access === AccessMode::Sequential) {
-			throw new ImageException('Animated images require the random access mode.');
+		if ($this->isMultipage && static::$access === AccessMode::Sequential) {
+			throw new ImageException('Multipage images require the random access mode.');
 		}
 	}
 
@@ -164,7 +164,7 @@ class Vips extends Image
 		}
 
 		$this->detectMimeType($imageResource, $imagePath, false);
-		$this->detectAnimation($imageResource);
+		$this->detectMultipage($imageResource);
 
 		return $imageResource;
 	}
@@ -186,7 +186,7 @@ class Vips extends Image
 		}
 
 		$this->detectMimeType($imageResource, $blob, true);
-		$this->detectAnimation($imageResource);
+		$this->detectMultipage($imageResource);
 
 		return $imageResource;
 	}
@@ -232,11 +232,11 @@ class Vips extends Image
 	}
 
 	/**
-	 * Returns true if the specified vips file suffix supports animation and false if not.
+	 * Returns true if the specified vips file suffix supports multipage and false if not.
 	 */
-	protected function suffixSupportsAnimation(string $suffix): bool
+	protected function suffixSupportsMultipage(string $suffix): bool
 	{
-		return $suffix === '.gif' || $suffix === '.webp';
+		return in_array($suffix, ['.gif', '.webp', '.tif'], true);
 	}
 
 	/**
@@ -261,9 +261,9 @@ class Vips extends Image
 	}
 
 	/**
-	 * Returns the first frame of the image.
+	 * Returns the first page of the image.
 	 */
-	protected function getFirstFrame(): VipsImage
+	protected function getFirstPage(): VipsImage
 	{
 		return $this->imageResource->crop(
 			0,
@@ -276,8 +276,8 @@ class Vips extends Image
 	/**
 	 * Returns the image resource prepared for saving with the specified suffix.
 	 *
-	 * Animated images are reduced to their first frame when saving
-	 * to a format that doesn't support animation.
+	 * Multipage images are reduced to their first page when saving
+	 * to a format that doesn't support multiple pages.
 	 */
 	protected function getSaveableImageResource(string $suffix): VipsImage
 	{
@@ -285,8 +285,8 @@ class Vips extends Image
 			return $this->getGifCompatibleImageResource($this->imageResource);
 		}
 
-		if ($this->isAnimated && !$this->suffixSupportsAnimation($suffix)) {
-			return $this->getFirstFrame();
+		if ($this->isMultipage && !$this->suffixSupportsMultipage($suffix)) {
+			return $this->getFirstPage();
 		}
 
 		return $this->imageResource;
@@ -351,7 +351,7 @@ class Vips extends Image
 	#[Override]
 	public function getHeight(): int
 	{
-		if ($this->isAnimated) {
+		if ($this->isMultipage) {
 			return $this->imageResource->get('page-height');
 		}
 
@@ -364,11 +364,11 @@ class Vips extends Image
 	#[Override]
 	public function inspect(InspectorInterface $inspector): mixed
 	{
-		if (!$this->isAnimated) {
+		if (!$this->isMultipage) {
 			return $inspector->inspect($this->imageResource);
 		}
 
-		return $inspector->inspect($this->getFirstFrame());
+		return $inspector->inspect($this->getFirstPage());
 	}
 
 	/**
@@ -377,27 +377,27 @@ class Vips extends Image
 	#[Override]
 	public function apply(OperationInterface $operation): static
 	{
-		if (!$this->isAnimated) {
+		if (!$this->isMultipage) {
 			return parent::apply($operation);
 		}
 
 		$pageHeight = $this->imageResource->get('page-height');
-		$frameCount = intdiv($this->imageResource->height, $pageHeight);
+		$pageCount = intdiv($this->imageResource->height, $pageHeight);
 		$width = $this->imageResource->width;
 
-		$frames = [];
+		$pages = [];
 
-		for ($i = 0; $i < $frameCount; $i++) {
-			$frame = $this->imageResource->crop(0, $i * $pageHeight, $width, $pageHeight);
+		for ($i = 0; $i < $pageCount; $i++) {
+			$page = $this->imageResource->crop(0, $i * $pageHeight, $width, $pageHeight);
 
-			$operation->apply($frame);
+			$operation->apply($page);
 
-			$frames[] = $frame;
+			$pages[] = $page;
 		}
 
-		$this->imageResource = VipsImage::arrayjoin($frames, ['across' => 1])->copy();
+		$this->imageResource = VipsImage::arrayjoin($pages, ['across' => 1])->copy();
 
-		$this->imageResource->set('page-height', $frames[0]->height);
+		$this->imageResource->set('page-height', $pages[0]->height);
 
 		return $this;
 	}
